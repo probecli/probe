@@ -136,7 +136,17 @@ scripts/verify-bytecode.sh
 # testnet: 0x75a7af44fe0117b1f5ff11eddad11fe1e0d34189 matches contracts/ (5929 bytes)
 ```
 
-The script needs Foundry and `jq`. The [bytecode workflow](.github/workflows/bytecode.yml) runs the same check every day, so the badge above reflects what is on-chain today.
+The script needs Foundry and `jq`. Without a clone, the CLI does the same from the public source and also tells an instruction change apart from a metadata-only one:
+
+```shell
+probe verify contract
+# ✓ The deployed code matches ProbeJobs built from source
+#   5,876 bytes of executable code are identical
+# ✓ The metadata hash matches, so the sources are the same
+#   5,929 bytes identical, metadata included
+```
+
+The [bytecode workflow](.github/workflows/bytecode.yml) runs the same check every day, so the badge above reflects what is on-chain today.
 
 ## Develop
 

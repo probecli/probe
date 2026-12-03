@@ -97,3 +97,44 @@ export function compareRerun(published: HookReport, rerun: HookReport): Finding 
     detail: diffs.length ? diffs.join("; ") : `${rerun.checks.length} of ${published.checks.length} checks match at block ${published.block}`,
   };
 }
+
+/**
+ * Solidity appends CBOR-encoded metadata (a hash of the sources and settings) to runtime code. The
+ * last two bytes give its length. Stripping it leaves the instructions the contract executes.
+ */
+export function stripMetadata(code: Hex): Hex {
+  const hex = code.toLowerCase().replace(/^0x/, "");
+  if (hex.length < 4) return `0x${hex}`;
+  const cut = (parseInt(hex.slice(-4), 16) + 2) * 2;
+  return cut < hex.length ? `0x${hex.slice(0, hex.length - cut)}` : `0x${hex}`;
+}
+
+/**
+ * The code at the ProbeJobs address is the contract built from the public source. The executable
+ * code decides what the contract does; the metadata hash also pins the exact sources, so a comment
+ * or compiler-setting change shows up there even when the instructions are identical.
+ */
+export function compareBytecode(built: Hex, onchain: Hex, address: string): Finding[] {
+  const b = built.toLowerCase() as Hex;
+  const o = onchain.toLowerCase() as Hex;
+  if (o === "0x") return [{ ok: false, title: "Code is deployed at the ProbeJobs address", detail: `no code at ${address}` }];
+  const bytes = (h: Hex) => (h.length - 2) / 2;
+  const exec = stripMetadata(b) === stripMetadata(o);
+  const exact = b === o;
+  return [
+    {
+      ok: exec,
+      title: "The deployed code matches ProbeJobs built from source",
+      detail: exec ? `${bytes(stripMetadata(o)).toLocaleString("en-US")} bytes of executable code are identical` : `built ${bytes(b)} bytes, deployed ${bytes(o)} bytes, and they differ`,
+    },
+    {
+      ok: exact,
+      title: "The metadata hash matches, so the sources are the same",
+      detail: exact
+        ? `${bytes(o).toLocaleString("en-US")} bytes identical, metadata included`
+        : exec
+          ? "the instructions match but the metadata differs: the sources changed (a comment is enough) or the build used a Foundry other than v1.9.0, which the deployment used"
+          : "the metadata differs too",
+    },
+  ];
+}
