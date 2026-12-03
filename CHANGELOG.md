@@ -2,7 +2,9 @@
 
 Changes to the `probe` CLI and the verifier. The ProbeJobs contract is deployed once and does not change; its address is in [deployments/robinhood-chain.json](deployments/robinhood-chain.json).
 
-## Unreleased
+## 0.7.0 (2026-12-03)
+
+Check the contract that holds job budgets, from your terminal.
 
 ### Added
 
