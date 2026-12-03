@@ -1,16 +1,21 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { getAddress, isAddress } from "viem";
+import { getAddress, isAddress, type Hex } from "viem";
 import type { JobView } from "../shared/api.ts";
 import { probeJobsAbi, publicClient, readJob } from "../shared/chain.ts";
 import { checkHook, DEFAULT_RPC, type HookReport } from "../shared/hookcheck.ts";
-import { compareRerun, PROBE_JOBS, verifyHookCheck, verifyJobSpec, type Finding, type SignedHookCheck } from "../shared/verify.ts";
+import { forgeBin, forgeInstalled, run } from "../shared/forge.ts";
+import { compareBytecode, compareRerun, PROBE_JOBS, verifyHookCheck, verifyJobSpec, type Finding, type SignedHookCheck } from "../shared/verify.ts";
 import { api, clientFor } from "./client.ts";
+import { REPO_ROOT } from "./config.ts";
+import { publicRepo } from "./workspace.ts";
 import { printJson } from "./format.ts";
 import { bold, dim, fail, hot, task } from "./ui.ts";
 
 const SITE = process.env.PROBE_SITE_URL ?? "https://probecli.com";
 
-const USAGE = "Usage: probe verify job <job> | probe verify hook <address> [--rerun] [--rpc <url>] [--json]";
+const USAGE = "Usage: probe verify job <job> | probe verify hook <address> [--rerun] [--rpc <url>] | probe verify contract [--rpc <url>]  (all take --json)";
 
 function printFindings(findings: Finding[]) {
   console.log("");
@@ -79,6 +84,42 @@ async function verifyHook(address: string, json: boolean, rpc: string, rerun: bo
   console.log(dim(`  ${SITE}/hooks/${hook}`));
 }
 
+const MAINNET = 4663;
+
+/** The ProbeJobs sources: this checkout when the CLI runs from one, otherwise the public repository. */
+async function contractsDir(): Promise<string> {
+  const local = join(REPO_ROOT, "contracts");
+  if (existsSync(join(local, "src", "ProbeJobs.sol"))) return local;
+  return join(await publicRepo(), "contracts");
+}
+
+/** probe verify contract: the code at the ProbeJobs address is the contract built from the public source. */
+async function verifyContract(json: boolean, rpc: string) {
+  if (!(await forgeInstalled())) fail("forge not found. Install Foundry from https://getfoundry.sh, then rerun.");
+  const address = PROBE_JOBS[MAINNET];
+  const build = async () => {
+    const dir = await contractsDir();
+    const r = await run(forgeBin(), ["build", "--force", "--silent"], { cwd: dir, timeoutMs: 600_000, env: process.env });
+    if (r.code !== 0) throw new Error(`forge build failed: ${(r.stderr || r.stdout).trim().split("\n").slice(-3).join(" ")}`);
+    const artifact = JSON.parse(readFileSync(join(dir, "out", "ProbeJobs.sol", "ProbeJobs.json"), "utf8"));
+    return artifact.deployedBytecode.object as Hex;
+  };
+  const fetchCode = async () => ((await publicClient(rpc, MAINNET).getCode({ address })) ?? "0x") as Hex;
+  const built = json ? await build() : await task("Building ProbeJobs from the public source", build, (c) => `${((c.length - 2) / 2).toLocaleString("en-US")} bytes`);
+  const onchain = json ? await fetchCode() : await task("Reading the deployed code", fetchCode, (c) => `${((c.length - 2) / 2).toLocaleString("en-US")} bytes`);
+  const findings = compareBytecode(built, onchain, address);
+  const v = (await run(forgeBin(), ["--version"], { cwd: process.cwd(), env: process.env })).stdout.match(/\d+\.\d+\.\d+/)?.[0];
+  const forge = v ? `Foundry v${v}` : "Foundry";
+  if (json) {
+    printJson({ contract: address, chainId: MAINNET, forge, findings });
+    if (findings.some((f) => !f.ok)) process.exitCode = 1;
+    return;
+  }
+  console.log(`${bold("probe verify contract")} ${address} ${dim(`on chain ${MAINNET}, built with ${forge}`)}`);
+  printFindings(findings);
+  console.log(dim("  The contract that holds job budgets is the code in the public repository."));
+}
+
 export async function verify(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
@@ -86,9 +127,11 @@ export async function verify(args: string[]) {
     options: { json: { type: "boolean", default: false }, rpc: { type: "string" }, rerun: { type: "boolean", default: false } },
   });
   const [kind, target] = positionals;
+  const rpc = values.rpc ?? process.env.PROBE_RPC_URL ?? DEFAULT_RPC;
+  if (kind === "contract") return verifyContract(values.json, rpc);
   if (!kind || !target) fail(USAGE);
   if (kind === "job") return verifyJob(target, values.json);
-  if (kind === "hook") return verifyHook(target, values.json, values.rpc ?? process.env.PROBE_RPC_URL ?? DEFAULT_RPC, values.rerun);
+  if (kind === "hook") return verifyHook(target, values.json, rpc, values.rerun);
   fail(USAGE);
 }
 

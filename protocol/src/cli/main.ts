@@ -57,6 +57,8 @@ Verify
                                       is an approved verifier on ProbeJobs
       --rerun                         Also rerun the checks at the same block and compare
       --rpc <url>                     Chain RPC for the rerun and the approval lookup
+  probe verify contract               Rebuild ProbeJobs from the public source and compare it with
+                                      the code deployed on Robinhood Chain (needs Foundry)
 
 Sponsor
   probe sponsor keygen                Create your report-decryption key pair

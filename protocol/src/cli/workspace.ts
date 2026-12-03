@@ -10,10 +10,11 @@ const REPO_URL = process.env.PROBE_REPO_URL ?? "https://github.com/probecli/prob
 
 /**
  * A shallow checkout of the public repository, where path-based job
- * workspaces live when the CLI was installed from npm rather than cloned.
- * Refreshed to the latest main on each run; an offline run uses what is there.
+ * workspaces and the ProbeJobs source live when the CLI was installed from npm
+ * rather than cloned. Refreshed to the latest main on each run; an offline run
+ * uses what is there. Submodules, when the repository has them, come along.
  */
-async function publicRepo(): Promise<string> {
+export async function publicRepo(): Promise<string> {
   const dir = join(PROBE_HOME, "repo");
   if (!existsSync(join(dir, ".git"))) {
     mkdirSync(PROBE_HOME, { recursive: true });
@@ -22,6 +23,10 @@ async function publicRepo(): Promise<string> {
   } else {
     const f = await run("git", ["fetch", "--quiet", "--depth", "1", "origin", "main"], { cwd: dir, timeoutMs: 300_000, env: process.env });
     if (f.code === 0) await run("git", ["reset", "--quiet", "--hard", "FETCH_HEAD"], { cwd: dir, env: process.env });
+  }
+  if (existsSync(join(dir, ".gitmodules"))) {
+    const s = await run("git", ["submodule", "update", "--init", "--recursive", "--depth", "1"], { cwd: dir, timeoutMs: 600_000, env: process.env });
+    if (s.code !== 0) throw new Error(`could not download the repository's libraries: ${s.stderr.trim().split("\n").pop() ?? "git submodule update failed"}`);
   }
   return dir;
 }

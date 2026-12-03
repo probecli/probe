@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { JobView } from "../src/shared/api.ts";
 import { reportMessage, type HookReport } from "../src/shared/hookcheck.ts";
-import { compareRerun, registeredSpec, verifyHookCheck, verifyJobSpec } from "../src/shared/verify.ts";
+import { compareBytecode, compareRerun, registeredSpec, stripMetadata, verifyHookCheck, verifyJobSpec } from "../src/shared/verify.ts";
 
 // Job 2 on Robinhood Chain mainnet: the registered spec and the hash getJob(2) returns.
 const JOB2_SPEC = JSON.parse(readFileSync(new URL("../../deployments/jobs/2.json", import.meta.url), "utf8"));
@@ -103,4 +103,35 @@ test("a check missing from the rerun is reported", () => {
   const f = compareRerun(REPORT, { ...REPORT, checks: [] });
   assert.equal(f.ok, false);
   assert.match(f.detail, /rerun missing/);
+});
+
+// Runtime code ending in CBOR metadata: 0xa2 ... 0x0033 says the last 0x33 bytes (plus the length) are metadata.
+const META = "a264697066735822" + "11".repeat(34) + "64736f6c6343" + "00081a" + "0033";
+const CODE = ("0x6080604052" + META) as `0x${string}`;
+
+test("stripMetadata removes the CBOR tail and keeps the instructions", () => {
+  assert.equal(stripMetadata(CODE), "0x6080604052");
+  assert.equal(stripMetadata("0x"), "0x");
+  assert.equal(stripMetadata("0x6080" as `0x${string}`), "0x6080", "a length longer than the code is left alone");
+});
+
+test("identical code passes both comparisons", () => {
+  const findings = compareBytecode(CODE, CODE.toUpperCase().replace("0X", "0x") as `0x${string}`, "0xabc");
+  assert.ok(findings.every((f) => f.ok));
+});
+
+test("a metadata-only difference passes the code check and fails the source check", () => {
+  const other = CODE.replace("11".repeat(34), "22".repeat(34)) as `0x${string}`;
+  const [code, meta] = compareBytecode(CODE, other, "0xabc");
+  assert.equal(code.ok, true);
+  assert.equal(meta.ok, false);
+  assert.match(meta.detail, /Foundry/);
+});
+
+test("different instructions fail, and an empty address says so", () => {
+  const other = CODE.replace("6080604052", "6080604053") as `0x${string}`;
+  assert.ok(compareBytecode(CODE, other, "0xabc").every((f) => !f.ok));
+  const [none] = compareBytecode(CODE, "0x", "0xabc");
+  assert.equal(none.ok, false);
+  assert.match(none.detail, /no code at 0xabc/);
 });
