@@ -5,7 +5,7 @@ name: bytecode
 on:
   push:
     branches: [main]
-    paths: [contracts/**, deployments/**, scripts/verify-bytecode.sh]
+    paths: [contracts/**, deployments/**, scripts/verify-bytecode.sh, .gitmodules]
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
         # The toolchain ProbeJobs was deployed with. Newer releases can emit different
         # bytes for the same source, so this stays pinned.

@@ -2,6 +2,12 @@
 
 Changes to the `probe` CLI and the verifier. The ProbeJobs contract is deployed once and does not change; its address is in [deployments/robinhood-chain.json](deployments/robinhood-chain.json).
 
+## Unreleased
+
+### Changed
+
+- The Solidity libraries under `contracts/lib` (forge-std, OpenZeppelin Contracts 5.1.0, Uniswap v4-core) are git submodules pinned to the exact upstream commits that were copied in before, instead of copies of their files. The repository drops from 1,806 tracked files to 92, the built bytecode is unchanged, and job workspaces build as before. Clone with `git clone --recurse-submodules`. The CLI fetches submodules from 0.7.0 on; older CLIs cannot build job workspaces that live in this repository, so upgrade with `npm install -g @probecli/cli@latest`.
+
 ## 0.7.0 (2026-12-03)
 
 Check the contract that holds job budgets, from your terminal.
