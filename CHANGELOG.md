@@ -2,6 +2,16 @@
 
 Changes to the `probe` CLI and the verifier. The ProbeJobs contract is deployed once and does not change; its address is in [deployments/robinhood-chain.json](deployments/robinhood-chain.json).
 
+## Unreleased
+
+### Added
+
+- `probe verify contract` rebuilds ProbeJobs from the public source with Foundry and compares it with the code deployed on Robinhood Chain. It checks the executable code and the metadata hash separately, so a source or compiler difference that leaves the instructions unchanged is reported as such. Exits 1 on any mismatch. `--json` and `--rpc` work as for the other `verify` commands.
+
+### Changed
+
+- The CLI's download of the public repository also fetches its git submodules, ready for the libraries under `contracts/lib` moving to submodules.
+
 ## 0.6.0 (2026-11-28)
 
 Check that a published hook check is right, not only who signed it.

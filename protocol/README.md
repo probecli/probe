@@ -67,6 +67,12 @@ Before you work a job, confirm its scope and rules are the ones fixed at funding
 probe verify job volume-discount-fee-swaps   # recomputes the spec hash and compares it with getJob(id)
 ```
 
+And that the contract holding job budgets is the code in the public repository:
+
+```shell
+probe verify contract   # rebuilds ProbeJobs with Foundry and compares it byte for byte with the deployed code
+```
+
 `probe help` lists every command.
 
 If `npm install -g` fails with EACCES, your Node lives in a folder your user cannot write. Set `npm config set prefix ~/.npm-global`, add `~/.npm-global/bin` to your PATH, and install again, or run `npx @probecli/cli` without installing.
