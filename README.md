@@ -136,7 +136,7 @@ scripts/verify-bytecode.sh
 # testnet: 0x75a7af44fe0117b1f5ff11eddad11fe1e0d34189 matches contracts/ (5929 bytes)
 ```
 
-The script needs Foundry and `jq`. Without a clone, the CLI does the same from the public source and also tells an instruction change apart from a metadata-only one:
+The script needs Foundry, `jq` and the submodules (`git submodule update --init --recursive` in an existing clone). Without a clone, the CLI does the same from the public source and also tells an instruction change apart from a metadata-only one:
 
 ```shell
 probe verify contract
@@ -151,6 +151,7 @@ The [bytecode workflow](.github/workflows/bytecode.yml) runs the same check ever
 ## Develop
 
 ```shell
+git clone --recurse-submodules https://github.com/probecli/probe   # contracts/lib holds forge-std, OpenZeppelin and v4-core as submodules
 cd contracts && forge test           # contract tests
 cd protocol && npm test              # unit tests
 cd protocol && npm run e2e           # full loop on a local chain: fund, run, verify, pay, withdraw

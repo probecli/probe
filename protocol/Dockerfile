@@ -1,4 +1,5 @@
-# PROBE verifier. Build from the repository root:
+# PROBE verifier. Build from the repository root, with the libraries in contracts/lib
+# checked out (git clone --recurse-submodules, or git submodule update --init --recursive):
 #   docker build -f protocol/Dockerfile -t probe-verifier .
 FROM node:24-bookworm-slim
 
