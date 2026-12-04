@@ -48,3 +48,34 @@ jobs:
           probe --version
           probe help > /dev/null
           probe check 0x0af57f62982d03066ef917acad87f771c06528ec --json > /dev/null
+
+  operator:
+    # The operator loop as a user runs it, against the live verifier and job 1 on mainnet:
+    # fetch the job, build its workspace, run the seed cases, check them against the rules.
+    # --dry-run submits nothing.
+    name: operator workflow (probe work --dry-run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+          cache: npm
+          cache-dependency-path: protocol/package-lock.json
+      - run: npm ci
+        working-directory: protocol
+      - name: probe work scheduled-exit-fee-withdrawals --dry-run
+        working-directory: protocol
+        env:
+          PROBE_HOME: ${{ runner.temp }}/probe
+          NO_COLOR: "1"
+        run: |
+          node bin/probe.mjs jobs
+          node bin/probe.mjs verify job scheduled-exit-fee-withdrawals
+          node bin/probe.mjs work scheduled-exit-fee-withdrawals --dry-run --no-agent
+          node bin/probe.mjs verify contract

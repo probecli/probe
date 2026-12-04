@@ -109,10 +109,53 @@ No Foundry or key needed: it reads the chain at one block and checks that the ad
 | Verifier | [`verifier.probecli.com`](https://verifier.probecli.com) · `0xd3c30efc0b0867963193c1d2dfd9fe31a442d746` |
 | Owner | `0xfdbf67fbf0d089212189d9b35546962100a0b764` |
 | Source | [Verified on Sourcify](https://repo.sourcify.dev/4663/0x75a7af44fe0117b1f5ff11eddad11fe1e0d34189), exact match |
-| Job 1 | Funded with 0.002 ETH by the PROBE team ([tx](https://robinhoodchain.blockscout.com/tx/0xeb8b6baaeca17c008e19fbaf96dfa528b1a0b2157381a6b83c20c20da33a38f1)). First accepted case paid 0.0002 ETH ([tx](https://robinhoodchain.blockscout.com/tx/0x1bd71402396b9c4ddb6e01a023c4f8b0ca9da0c4864a60551e65f951371c08f0)) and withdrawn ([tx](https://robinhoodchain.blockscout.com/tx/0x3cff2fe1ddcdfb6541faf89cdd9d23b72dd995ca29593926c9d7ad1626d3f5b2)). 7 cases accepted so far, all by team operators listed in [`team-runs/`](team-runs) |
-| Job 2 | Funded with 0.01 ETH by the PROBE team ([tx](https://robinhoodchain.blockscout.com/tx/0x9d1d5f9245237bef9cf927997720c87a5f9be93206793e1d6e989fa1a890f05d)) as an open bounty: 0.002 ETH per accepted case. Workspace: [`probecli/job-volume-discount`](https://github.com/probecli/job-volume-discount) |
+| Job 1 | Funded with 0.002 ETH by the PROBE team ([tx](https://robinhoodchain.blockscout.com/tx/0xeb8b6baaeca17c008e19fbaf96dfa528b1a0b2157381a6b83c20c20da33a38f1)). First accepted case credited 0.0002 ETH ([tx](https://robinhoodchain.blockscout.com/tx/0x1bd71402396b9c4ddb6e01a023c4f8b0ca9da0c4864a60551e65f951371c08f0)) and withdrawn ([tx](https://robinhoodchain.blockscout.com/tx/0x3cff2fe1ddcdfb6541faf89cdd9d23b72dd995ca29593926c9d7ad1626d3f5b2)). 7 cases accepted so far, all by team operators listed in [`team-runs/`](team-runs). See [Payouts](#payouts-credited-and-withdrawn) |
+| Job 2 | Funded with 0.01 ETH by the PROBE team ([tx](https://robinhoodchain.blockscout.com/tx/0x9d1d5f9245237bef9cf927997720c87a5f9be93206793e1d6e989fa1a890f05d)) as an open bounty: 0.002 ETH per accepted case. 1 accepted, credited and withdrawn. Workspace: [`probecli/job-volume-discount`](https://github.com/probecli/job-volume-discount) |
 
 Deployment, approval and first-job transactions: [`deployments/robinhood-chain.json`](deployments/robinhood-chain.json). The first job was funded by the PROBE team from the owner wallet to run the full loop on mainnet; see it at [probecli.com/jobs/scheduled-exit-fee-withdrawals](https://probecli.com/jobs/scheduled-exit-fee-withdrawals). Every operator address the team has used is in [`team-runs/`](team-runs).
+
+### Payouts: credited and withdrawn
+
+Accepted work is paid in two steps. When the verifier accepts a case, `recordAccepted` moves the reward from the job's budget to the operator's balance inside the contract (`owed[token][operator]`) and emits `ResultAccepted`. The ETH leaves the contract only when the operator calls `withdraw` (`probe withdraw <job>`), which emits `Withdrawn`. So the contract's balance is the open budgets plus what operators have earned and not yet withdrawn.
+
+As of 4 Dec 2026:
+
+| | ETH |
+|---|---|
+| Funded (jobs 1 and 2) | 0.012 |
+| Credited to operators (8 accepted cases) | 0.0034 |
+| Withdrawn by operators (2 `Withdrawn` events) | 0.0022 |
+| Credited, not yet withdrawn (three team operators, 0.0004 each) | 0.0012 |
+| Left in job budgets (0.0006 + 0.008) | 0.0086 |
+| **Contract balance** = budgets + not yet withdrawn | **0.0098** |
+
+Every accepted case (`ResultAccepted`):
+
+| Job | Operator | Reward | Tx |
+|---|---|---|---|
+| 1 | `0x339d…8B6D` | 0.0002 ETH | [`0x1bd71402…`](https://robinhoodchain.blockscout.com/tx/0x1bd71402396b9c4ddb6e01a023c4f8b0ca9da0c4864a60551e65f951371c08f0) |
+| 1 | `0xe8c6…9853` | 0.0002 ETH | [`0x8aca4b4a…`](https://robinhoodchain.blockscout.com/tx/0x8aca4b4a1f0dea4fa8af7e5de8e66d3499ae5eaa2d7d113946772dee3194aa83) |
+| 1 | `0xe8c6…9853` | 0.0002 ETH | [`0x087e017a…`](https://robinhoodchain.blockscout.com/tx/0x087e017ae818647e9e30efc4913d4b0ceaa50a15a00c938eda972ba916646f50) |
+| 1 | `0x87e6…4a83` | 0.0002 ETH | [`0xa1a6fa19…`](https://robinhoodchain.blockscout.com/tx/0xa1a6fa19b5562cfd249efdc5092d9316d7ebac635a2a8a80fc2ee2a8a1236438) |
+| 1 | `0x87e6…4a83` | 0.0002 ETH | [`0x31fc9bdb…`](https://robinhoodchain.blockscout.com/tx/0x31fc9bdbf8eefb59d4d5c05fc448c0860f965ece098f72059c3ec2aff0756979) |
+| 1 | `0x93ef…3b54` | 0.0002 ETH | [`0xd049d3c4…`](https://robinhoodchain.blockscout.com/tx/0xd049d3c476ff9f5f402b6cab21549d1317249de1b83e7814c57f1f8af31aad84) |
+| 1 | `0x93ef…3b54` | 0.0002 ETH | [`0xeda8612c…`](https://robinhoodchain.blockscout.com/tx/0xeda8612cfce502b4ab545b638e10e775d8fda3e1ac9b1a1cab651a197835c676) |
+| 2 | `0x339d…8B6D` | 0.002 ETH | [`0x57df55af…`](https://robinhoodchain.blockscout.com/tx/0x57df55af4def12a31641a699602bc5fa09ac8d7782f362db5c1abeee18b5f594) |
+
+Withdrawals (`Withdrawn`): 0.0002 ETH [`0x3cff2fe1…`](https://robinhoodchain.blockscout.com/tx/0x3cff2fe1ddcdfb6541faf89cdd9d23b72dd995ca29593926c9d7ad1626d3f5b2) and 0.002 ETH [`0x6af82de4…`](https://robinhoodchain.blockscout.com/tx/0x6af82de4ea996ad28ff58bcfa23e282beca45fca4f8128a928e445a01fbd253b), both by `0x339d…8B6D`.
+
+Check it yourself:
+
+```shell
+cast balance 0x75a7af44fe0117b1f5ff11eddad11fe1e0d34189 --ether --rpc-url https://rpc.mainnet.chain.robinhood.com
+# 0.009800000000000000
+cast call 0x75a7af44fe0117b1f5ff11eddad11fe1e0d34189 "owed(address,address)(uint256)" \
+  0x0000000000000000000000000000000000000000 0xe8c6a6263d625f41799a4d573bb4f28bf44a9853 \
+  --rpc-url https://rpc.mainnet.chain.robinhood.com
+# 400000000000000  (0.0004 ETH, credited and not yet withdrawn)
+```
+
+The verifier's [`/stats`](https://verifier.probecli.com/stats) reports the same split per token: `credited`, `withdrawn` and `owed`.
 
 ### Verify a job's spec
 

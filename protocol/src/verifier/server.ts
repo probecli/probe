@@ -260,11 +260,11 @@ async function feed() {
         verdict: s.reason ?? "",
         explanation:
           s.verdict === "accepted"
-            ? `Reproduced twice on the pinned snapshot and paid ${s.reward ?? "the posted reward"} on-chain. The case and its trace were sent encrypted to the sponsor.`
+            ? `Reproduced twice on the pinned snapshot and ${s.reward ?? "the posted reward"} credited to the operator on-chain, withdrawable with probe withdraw. The case and its trace were sent encrypted to the sponsor.`
             : s.verdict === "duplicate"
               ? "Reproduced, but it takes the same execution path as an accepted case, so it does not earn a second reward."
               : s.verdict === "ineligible"
-                ? "Reproduced, but the operator did not meet the job's holding requirement, so no reward was paid."
+                ? "Reproduced, but the operator did not meet the job's holding requirement, so no reward was credited."
                 : `Did not qualify: ${s.reason}.`,
         fingerprint: s.fingerprint ? shortFp(s.fingerprint) : "none",
         txHash: s.txHash,
@@ -275,21 +275,43 @@ async function feed() {
   });
 }
 
-/** Network-wide totals, all read from chain state and the verifier's records. */
+/**
+ * Network-wide totals, all read from chain state and the verifier's records.
+ *
+ * recordAccepted credits a reward to the operator inside the contract; the ETH or tokens leave the
+ * contract only when the operator calls withdraw. So "credited" is what accepted work has earned,
+ * "withdrawn" is what has left the contract, and "owed" is credited but not yet withdrawn. The
+ * contract's balance is the open budgets plus what is owed.
+ */
 async function stats() {
   const jobs = await Promise.all(store.listJobs().map(view));
-  const byToken = new Map<string, { symbol: string; decimals: number; funded: bigint; paid: bigint; available: bigint }>();
+  type Totals = { symbol: string; decimals: number; funded: bigint; credited: bigint; available: bigint; operators: Set<string> };
+  const byToken = new Map<string, Totals>();
   let accepted = 0;
   let lastSettlementAt: number | null = null;
   for (const j of jobs) {
-    const t = byToken.get(j.chain.rewardToken) ?? { symbol: j.chain.rewardSymbol, decimals: j.chain.rewardDecimals, funded: 0n, paid: 0n, available: 0n };
+    const t = byToken.get(j.chain.rewardToken) ?? { symbol: j.chain.rewardSymbol, decimals: j.chain.rewardDecimals, funded: 0n, credited: 0n, available: 0n, operators: new Set<string>() };
     t.funded += BigInt(j.state.funded);
-    t.paid += BigInt(j.state.rewardPerAccepted) * BigInt(j.state.accepted);
+    t.credited += BigInt(j.state.rewardPerAccepted) * BigInt(j.state.accepted);
     if (j.state.status === "open") t.available += BigInt(j.state.budget);
     byToken.set(j.chain.rewardToken, t);
     accepted += j.state.accepted;
-    for (const s of store.accepted(j.slug)) if (s.finishedAt && (!lastSettlementAt || s.finishedAt > lastSettlementAt)) lastSettlementAt = s.finishedAt;
+    for (const s of store.accepted(j.slug)) {
+      t.operators.add(s.operator.toLowerCase());
+      if (s.finishedAt && (!lastSettlementAt || s.finishedAt > lastSettlementAt)) lastSettlementAt = s.finishedAt;
+    }
   }
+  const owedByToken = new Map<string, bigint>();
+  await Promise.all(
+    [...byToken.entries()].map(async ([token, t]) => {
+      const owed = await Promise.all(
+        [...t.operators].map(
+          (op) => client.readContract({ address: cfg.contract, abi: probeJobsAbi, functionName: "owed", args: [token as `0x${string}`, op as `0x${string}`] }) as Promise<bigint>,
+        ),
+      );
+      owedByToken.set(token, owed.reduce((a, b) => a + b, 0n));
+    }),
+  );
   const block = await client.getBlockNumber();
   const gas = await client.getBalance({ address: cfg.address });
   return {
@@ -304,13 +326,20 @@ async function stats() {
     jobsTotal: jobs.length,
     accepted,
     lastSettlementAt,
-    tokens: [...byToken.entries()].map(([address, t]) => ({
-      address,
-      symbol: t.symbol,
-      funded: formatUnitsShort(t.funded, t.decimals),
-      paid: formatUnitsShort(t.paid, t.decimals),
-      available: formatUnitsShort(t.available, t.decimals),
-    })),
+    tokens: [...byToken.entries()].map(([address, t]) => {
+      const owed = owedByToken.get(address) ?? 0n;
+      return {
+        address,
+        symbol: t.symbol,
+        funded: formatUnitsShort(t.funded, t.decimals),
+        credited: formatUnitsShort(t.credited, t.decimals),
+        withdrawn: formatUnitsShort(t.credited - owed, t.decimals),
+        owed: formatUnitsShort(owed, t.decimals),
+        /** @deprecated Same as credited. Kept for clients that read it. */
+        paid: formatUnitsShort(t.credited, t.decimals),
+        available: formatUnitsShort(t.available, t.decimals),
+      };
+    }),
   };
 }
 
