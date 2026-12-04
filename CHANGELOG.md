@@ -6,6 +6,8 @@ Changes to the `probe` CLI and the verifier. The ProbeJobs contract is deployed 
 
 ### Changed
 
+- The verifier's `/stats` reports, per reward token, `credited` (rewards accepted work has earned), `withdrawn` (what operators have taken out of the contract) and `owed` (credited, not yet withdrawn, read from `owed[token][operator]`). `paid` stays as an alias of `credited` for older clients. A reward is credited when a case is accepted and leaves the contract only on `withdraw`, so the contract's balance is the open budgets plus what is owed. Verdict messages now say a reward was credited, not paid.
+
 - The Solidity libraries under `contracts/lib` (forge-std, OpenZeppelin Contracts 5.1.0, Uniswap v4-core) are git submodules pinned to the exact upstream commits that were copied in before, instead of copies of their files. The repository drops from 1,806 tracked files to 92, the built bytecode is unchanged, and job workspaces build as before. Clone with `git clone --recurse-submodules`. The CLI fetches submodules from 0.7.0 on; older CLIs cannot build job workspaces that live in this repository, so upgrade with `npm install -g @probecli/cli@latest`.
 
 ## 0.7.0 (2026-12-03)
